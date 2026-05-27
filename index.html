@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My family tree</title>
+    <style>
+        :root {
+            --primary-color: #2e7d32;
+            --secondary-color: #8d6e63;
+            --line-color: #795548; 
+            --bg-color: #f1f8e9;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            background-color: #fff;
+            padding: 10px 30px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 50px;
+        }
+
+        /* --- ESTRUCTURA DEL ÁRBOL --- */
+        .tree {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 60px; 
+            width: 100%;
+            max-width: 1400px; /* Ampliado para dar espacio a los primos */
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            position: relative;
+        }
+
+        .family-group {
+            display: flex;
+            gap: 20px;
+            position: relative;
+        }
+
+        /* --- LÍNEAS Y FLECHAS DE CONEXIÓN --- */
+        .family-group::after {
+            content: '';
+            position: absolute;
+            top: 45px; 
+            left: 55px;
+            right: 55px;
+            height: 4px;
+            background-color: var(--line-color);
+            z-index: -1;
+        }
+
+        .family-group .branch-down {
+            position: absolute;
+            top: 45px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 75px; 
+            background-color: var(--line-color);
+            z-index: -2;
+        }
+
+        .family-group .branch-down::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 12px solid var(--line-color);
+        }
+
+        /* Puentes horizontales para hijos y primos */
+        .hijos-bridge, .primos-bridge {
+            position: absolute;
+            top: -30px;
+            height: 4px;
+            background-color: var(--line-color);
+            z-index: -1;
+        }
+
+        .hijos-bridge {
+            left: 16%;
+            right: 16%;
+        }
+
+        .primos-bridge {
+            left: 25%;
+            right: 25%;
+        }
+
+        .child-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .child-line {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 30px;
+            background-color: var(--line-color);
+            z-index: -1;
+        }
+        
+        .child-line::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 10px solid var(--line-color);
+        }
+
+        /* --- DISEÑO DE TARJETAS --- */
+        .person {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            width: 110px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .person:hover {
+            transform: scale(1.1);
+        }
+
+        .photo {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 4px solid var(--primary-color);
+            background-color: #fff;
+            overflow: hidden;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        .photo img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .label {
+            margin-top: 8px;
+            background-color: var(--secondary-color);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            width: 85%;
+            white-space: nowrap;
+        }
+
+        /* Color especial para primos */
+        .person.primo .photo { border-color: #ffb300; }
+        .person.primo .label { background-color: #ffb300; color: #333; }
+
+        /* Resaltar "Yo" */
+        .person.yo .photo { border-color: #d32f2f; }
+        .person.yo .label { background-color: #d32f2f; }
+
+        /* --- VENTANA EMERGENTE (MODAL) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.3s ease; z-index: 1000;
+        }
+
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+
+        .modal-content {
+            background: white; padding: 30px; border-radius: 15px;
+            max-width: 400px; width: 85%; text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            transform: translateY(-20px); transition: transform 0.3s ease;
+            position: relative;
+        }
+
+        .modal-overlay.active .modal-content { transform: translateY(0); }
+        .modal-img { width: 120px; height: 120px; border-radius: 50%; border: 4px solid var(--primary-color); object-fit: cover; margin-bottom: 15px; }
+        .modal-title { margin: 10px 0 5px 0; color: var(--primary-color); text-transform: capitalize; }
+        .modal-relationship { font-style: italic; color: #666; margin-bottom: 15px; text-transform: capitalize; }
+        .close-btn { position: absolute; top: 10px; right: 15px; font-size: 1.5rem; background: none; border: none; cursor: pointer; color: #999; }
+    </style>
+</head>
+<body>
+
+    <h1>My family tree</h1>
+
+    <div class="tree">
+        
+        <div class="row">
+            <div class="family-group">
+                <div class="person" onclick="showInfo('paternal grandfather', 'ramon', 'My grandfather was very serious', 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150')">
+                    <div class="photo"><img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150" alt="Grandfather"></div>
+                    <div class="label">grandfather</div>
+                </div>
+                <div class="person" onclick="showInfo('paternal grandmother', 'rosa', 'My grandmother is very kind.', 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150')">
+                    <div class="photo"><img src="WhatsApp Image 2026-05-27 at 10.27.31 AM.jpeg" alt="Grandmother"></div>
+                    <div class="label">grandmother</div>
+                </div>
+                <div class="branch-down"></div>
+            </div>
+
+            <div class="family-group">
+                <div class="person" onclick="showInfo('maternal grandfather', 'julian', 'My grandfather was very funny.', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150')">
+                    <div class="photo"><img src="WhatsApp Image 2026-05-27 at 10.27.31 AM (1).jpeg" alt="Grandfather"></div>
+                    <div class="label">grandfather</div>
+                </div>
+                <div class="person" onclick="showInfo('maternal grandmother', 'senovia', 'My grandma is very funny', 'WhatsApp Image 2026-05-27 at 10.27.31 AM (2).jpeg')">
+                    <div class="photo"><img src="WhatsApp Image 2026-05-27 at 10.27.31 AM (2).jpeg" alt="Grandmother"></div>
+                    <div class="label">grandmother</div>
+                </div>
+                <div class="branch-down"></div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="family-group" style="gap: 20px;">
+                <div class="person" onclick="showInfo('paternal aunt', 'Lucía', 'My aunt is serious', 'WhatsApp Image 2026-05-27 at 10.27.32 AM (1).jpeg')">
+                    <div class="photo"><img src="WhatsApp Image 2026-05-27 at 10.27.32 AM (1).jpeg" alt="Aunt"></div>
+                    <div class="label">aunt</div>
+                </div>
+                <div class="person" onclick="showInfo('paternal uncle', 'Carlos', 'My uncle is a hard worker', 'WhatsApp Image 2026-05-27 at 10.27.32 AM.jpeg')">
+                    <div class="photo"><img src="WhatsApp Image 2026-05-27 at 10.27.32 AM.jpeg" alt="Uncle"></div>
+                    <div class="label">uncle</div>
+                </div>
+                <div class="branch-down"></div>
+            </div>
+
+            <div class="family-group" style="margin: 0 20px;">
+                <div class="person" onclick="showInfo('dad', 'ramon', 'My father is very responsible.', 'WhatsApp Image 2026-05-27 at 10.27.32 AM (2).jpeg')">
+                    <div class="photo"><img src="WhatsApp Image 2026-05-27 at 10.27.32 AM (2).jpeg" alt="Father"></div>
+                    <div class="label">father</div>
+                </div>
+                <div class="person" onclick="showInfo('mother', 'santa', 'My mother is very funny', 'WhatsApp Image 2026-05-27 at 10.27.33 AM (1).jpeg')">
+                    <div class="photo"><img src="WhatsApp Image 2026-05-27 at 10.27.33 AM (1).jpeg" alt="Mother"></div>
+                    <div class="label">mother</div>
+                </div>
+                <div class="branch-down"></div>
+            </div>
+
+            <div class="family-group" style="gap: 20px;">
+                <div class="person" onclick="showInfo('maternal aunt', 'alicia', 'My aunt is a very religious person.', 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150')">
+                    <div class="photo"><img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150" alt="Aunt"></div>
+                    <div class="label">aunt</div>
+                </div>
+                <div class="person" onclick="showInfo('maternal uncle', 'walter', 'My uncle is very short', 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150')">
+                    <div class="photo"><img src="https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150" alt="Uncle"></div>
+                    <div class="label">uncle</div>
+                </div>
+                <div class="branch-down"></div>
+            </div>
+        </div>
+
+        <div class="row" style="justify-content: space-between; align-items: flex-start;">
+            
+            <div style="display: flex; gap: 20px; position: relative;">
+                <div class="primos-bridge"></div>
+                <div class="child-container">
+                    <div class="child-line"></div>
+                    <div class="person primo" onclick="showInfo('cousin', 'joel', 'mechanic and currently a civil engineering student.', 'joel.jpg')">
+                        <div class="photo"><img src="joel.jpg" alt="Cousin"></div>
+                        <div class="label">cousin</div>
+                    </div>
+                </div>
+                <div class="child-container">
+                    <div class="child-line"></div>
+                    <div class="person primo" onclick="showInfo('premium', 'brisa', 'psychology student at the utp institute.', 'brisa.jpg')">
+                        <div class="photo"><img src="brisa.jpg" alt="Cousin"></div>
+                        <div class="label">premium</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 40px; position: relative; max-width: 500px;">
+                <div class="hijos-bridge"></div>
+                <div class="child-container">
+                    <div class="child-line"></div>
+                    <div class="person" onclick="showInfo('sister', 'rosa', 'She is a nurse by profession.', 'rosa.jpg')">
+                        <div class="photo"><img src="rosa.jpg" alt="Sister"></div>
+                        <div class="label">sister</div>
+                    </div>
+                </div>
+                <div class="child-container">
+                    <div class="child-line"></div>
+                    <div class="person yo" onclick="showInfo('Yo', 'Nexon', 'Cybersecurity student, technology and video game enthusiast.', 'yo.jpg')">
+                        <div class="photo"><img src="yo.jpg" alt="Me"></div>
+                        <div class="label">me</div>
+                    </div>
+                </div>
+                <div class="child-container">
+                    <div class="child-line"></div>
+                    <div class="person" onclick="showInfo('brother', 'jorge', 'He is a great chef and he loves to cook.', 'jorgr(1)(1).png')">
+                        <div class="photo"><img src="jorgr(1)(1).png" alt="Brother"></div>
+                        <div class="label">brother</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 20px; position: relative;">
+                <div class="primos-bridge"></div>
+                <div class="child-container">
+                    <div class="child-line"></div>
+                    <div class="person primo" onclick="showInfo('cousin', 'Aron', 'Mechanical and Electrical Engineer.', 'aron.jpg')">
+                        <div class="photo"><img src="aron.jpg" alt="Cousin"></div>
+                        <div class="label">cousin</div>
+                    </div>
+                </div>
+                <div class="child-container">
+                    <div class="child-line"></div>
+                    <div class="person primo" onclick="showInfo('premium', ' luz Elena', 'She is an agricultural engineer.', 'luz.jpg')">
+                        <div class="photo"><img src="luz.jpg" alt="Cousin"></div>
+                        <div class="label">premium</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="modal-overlay" id="modalOverlay" onclick="closeModal()">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <button class="close-btn" onclick="closeModal()">&times;</button>
+            <img src="" alt="Foto" id="modalImg" class="modal-img">
+            <h2 id="modalName" class="modal-title">Name</h2>
+            <div id="modalRelationship" class="modal-relationship">Relationship</div>
+            <p id="modalDesc">Description...</p>
+        </div>
+    </div>
+
+    <script>
+        function showInfo(relationship, name, description, imgSrc) {
+            document.getElementById('modalImg').src = imgSrc;
+            document.getElementById('modalName').innerText = name;
+            document.getElementById('modalRelationship').innerText = relationship;
+            document.getElementById('modalDesc').innerText = description;
+            document.getElementById('modalOverlay').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.remove('active');
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === "Escape") closeModal();
+        });
+    </script>
+</body>
+</html>
